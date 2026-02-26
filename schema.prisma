@@ -1,0 +1,88 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. User: Lưu thông tin và mục tiêu
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  targetScore   Int       @default(650) // Mặc định theo mức TOEIC hiện tại của bạn
+  progress      Progress[]
+  createdAt     DateTime  @default(now())
+}
+
+// 2. Grammar: Phân theo Bộ/Phần
+model Grammar {
+  id          String   @id @default(cuid())
+  category    String   // Ví dụ: "Tenses", "Participles"
+  section     String   // Ví dụ: "Present Simple"
+  title       String
+  content     String   @db.Text // Hỗ trợ Markdown
+  youtubeUrl  String?
+  order       Int      @default(0) // Thứ tự hiển thị
+}
+
+// 3. Flashcard: Từ vựng & Mức độ thuộc
+model Flashcard {
+  id           String   @id @default(cuid())
+  word         String   @unique
+  phonetic     String?
+  meaning      String
+  example      String?
+  synonyms     String?
+  collocation  String?  // Cụm từ hay đi kèm
+  masteryLevel Int      @default(0) // 0: Mới, 1: Đang học, 2: Thuộc
+  progress     Progress[]
+}
+
+// 4. ToeicExam: Đề thi & Bảng điểm
+model ToeicExam {
+  id            String     @id @default(cuid())
+  title         String
+  audioUrl      String
+  duration      Int        @default(120) // Phút
+  scoreTable    Json       // Lưu bảng quy đổi JSON
+  questions     Question[]
+  results       ExamResult[]
+}
+
+model Question {
+  id          String    @id @default(cuid())
+  examId      String
+  exam        ToeicExam @relation(fields: [examId], references: [id])
+  part        Int       // Part 1 - 7
+  image       String?   // Nếu có hình ảnh minh họa
+  audioChunk  String?   // Nếu là audio riêng cho câu hỏi
+  text        String?
+  options     Json      // ["A", "B", "C", "D"]
+  correctAns  String
+  aiExplain   String?   @db.Text // Giải thích từ AI
+}
+
+// Quan hệ theo dõi tiến độ
+model Progress {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  flashcardId String
+  flashcard   Flashcard @relation(fields: [flashcardId], references: [id])
+  lastReview  DateTime  @default(now())
+}
+
+model ExamResult {
+  id          String    @id @default(cuid())
+  userId      String
+  examId      String
+  exam        ToeicExam @relation(fields: [examId], references: [id])
+  score       Int
+  correctQty  Int
+  createdAt   DateTime  @default(now())
+}
